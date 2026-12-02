@@ -17,7 +17,7 @@ const GRIS = 0x454b62;
 // Aspecto de cada cable: color, grosor y tamaño de su clavija
 const ASPECTO = {
   atx24: { color: GRIS, r: 0.5, clavija: [1.4, 1.2, 5.3] }, eps: { color: GRIS, r: 0.35, clavija: [2.3, 1.0, 1.1] },
-  pcie: { color: GRIS, r: 0.35, clavija: [2.3, 1.0, 1.1] }, satac: { color: GRIS, r: 0.25, clavija: [0.5, 0.9, 2.4] },
+  pcie: { color: GRIS, r: 0.35, clavija: [2.3, 1.0, 1.1] }, satac: { color: GRIS, r: 0.25, clavija: [2.4, 0.9, 0.5] },
   satad: { color: 0xe5484d, r: 0.2, clavija: [1.4, 0.5, 0.9] }, fancpu: { color: 0x2e3340, r: 0.13, clavija: [1.2, 0.5, 0.5] },
   fancaja: { color: 0x2e3340, r: 0.13, clavija: [1.2, 0.5, 0.5] }, frontal: { color: 0xffd23f, r: 0.16, clavija: [2.0, 0.6, 0.6] },
   usbf: { color: 0x4a86e8, r: 0.2, clavija: [1.6, 0.6, 0.6] }, video: { color: 0x2e3340, r: 0.25, clavija: [1.0, 0.7, 1.5] },
@@ -232,6 +232,19 @@ export function vistaCablea(modo = 'cablea') {
     const gpuFin = caso.conGpu ? (P.gpu.cuerpo.updateWorldMatrix(true, false), P.gpu.cuerpo.localToWorld(V(20, 11.7, 1.2))) : null;
     const salida = caso.conGpu ? P.gpu.cuerpo.localToWorld(V(-0.8, 6, 1.0)) : null; if (salida) salida.x = CAJA.x0 - 0.3;
     const hdmi = e(-15.32, 1.0, -0.5); hdmi.x = CAJA.x0 - 0.3;
+    // Puertos de vídeo vistos por detrás: sin ellos el cable del monitor iba a un punto en blanco de la chapa
+    const puerto = (obj, local, largo, color = 0x15171c) => {
+      obj.updateWorldMatrix(true, false);
+      const q = obj.getWorldQuaternion(new THREE.Quaternion()), pw = obj.localToWorld(local.clone()); pw.x = CAJA.x0 - 0.12;
+      const marco = k.caja(0.2, 0.86, largo + 0.36, 0xb7c0cc, 0.03), hueco = k.caja(0.24, 0.5, largo, color, 0.02);
+      for (const m of [marco, hueco]) { m.quaternion.copy(q); m.position.copy(pw); raiz.add(m); }
+      hueco.position.x -= 0.03;
+    };
+    if (caso.conGpu) {   // gráfica: HDMI en medio y un DisplayPort a cada lado, a lo largo de la chapa
+      puerto(P.gpu.cuerpo, V(-0.1, 6, 1.0), 1.25);
+      for (const y of [3.4, 8.6]) puerto(P.gpu.cuerpo, V(-0.1, y, 1.0), 1.1);
+    }
+    puerto(P.placa.cuerpo, V(-15.32, 1.0, -0.5), 1.25);   // HDMI de la placa, en la chapa de conectores
     destinos = {
       atx24: e(13.6, 2.85, -1), eps: e(-11.5, 2.45, -11.2), cpufan: e(1.5, 1.0, -10.6), chafan: e(13.6, 1.0, -7.6), fpanel: e(13.2, 1.0, 11.2), usb3: e(9.5, 1.0, 11.2),
       sata1: e(14.4, 0.9, 7.9), disco: V(-39, 2.1, 6.2), gpu: gpuFin, vgpu: salida, vplaca: hdmi,
@@ -248,7 +261,8 @@ export function vistaCablea(modo = 'cablea') {
       'atx24>atx24': (o, f) => [o, V(-45, 9, 8), V(-36, 10, 2), V(f.x, 8, f.z + 2), V(f.x, 6, f.z), f],
       'eps>eps': (o, f) => [o, V(-55, 11, 5.6), V(-60.5, 14.3, 4.5), V(-60.5, 14.3, -15), V(f.x - 1.5, 9, f.z), f],
       'pcie>gpu': (o, f) => [o, V(-44, 10, 8), f.clone().add(V(0, 3.5, 2)), f],
-      'satac>disco': (o, f) => [o, V(-45, 4.5, 8.5), V(-39, 3.4, 6.6), f],
+      // entra por fuera (lado de la placa), no cruzando por encima del disco
+      'satac>disco': (o, f) => [o, V(-46, 4.5, 3.2), V(f.x, 3.0, f.z - 2.4), V(f.x, f.y, f.z - 0.75)],
       'satad>sata1': (o, f) => [o, V(-34, 3.2, 3.5), V(f.x, 3, f.z + 1.5), f],
       'fancpu>cpufan': (o, f) => [o, e(0.9, 1.5, -3), e(1.4, 1.1, -8), f],
       'fancaja>chafan': (o, f) => [o, V(fr - 3.2, 3.6, -6.4), V(f.x + 1.4, 2.2, f.z), f],
@@ -325,7 +339,7 @@ export function vistaCablea(modo = 'cablea') {
   }
   async function tender(c, dest, { animado = true, flojo = false } = {}) {
     const pts = c.ruta(dest).map(p => p.clone()); let fin = pts[pts.length - 1];
-    if (flojo) fin.y += 0.9; // a medio meter: la clavija no baja hasta el fondo
+    if (flojo) { if (dest === 'disco') fin.z -= 0.6; else fin.y += 0.9; } // a medio meter: la clavija no llega al fondo
     c.cordon.visible = false;
     const k = P.placa.k;
     c.tendido = k.tubo(new THREE.CatmullRomCurve3(pts), ASPECTO[c.id].r, ASPECTO[c.id].color, 0.06, 90);
@@ -334,6 +348,7 @@ export function vistaCablea(modo = 'cablea') {
     raiz.add(c.tendido);
     c.clavija.position.copy(fin).add(V(0, ASPECTO[c.id].clavija[1] / 2, 0));
     if (dest === 'vgpu' || dest === 'vplaca') c.clavija.position.copy(fin).add(V(-0.6, 0, 0));
+    if (dest === 'disco') c.clavija.position.copy(fin).add(V(0, 0, 0.48));   // la clavija entra de lado en el conector del disco
     c.clavija.rotation.set(0, 0, flojo ? 0.22 : 0);
     if (!animado) { c.tendido.geometry.setDrawRange(0, Infinity); c.clavija.scale.setScalar(1); return; }
     c.clavija.scale.setScalar(0.001);
