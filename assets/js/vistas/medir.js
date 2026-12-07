@@ -1,6 +1,6 @@
 // medir.js — Práctica «¿Está bien la fuente?» (Tema 4). Se genera y corrige en el navegador: no cuenta para nota.
 import { h, progreso } from '../util.js';
-import { huecoVisor, informeAlumno, informeCompleto, informeComparado } from './comun.js';
+import { huecoVisor, pantallaGrande, informeAlumno, informeCompleto, informeComparado } from './comun.js';
 import { bancoMedida } from '../modelos-t4.js';
 import { LINEAS, ORDEN, RESPUESTAS_LINEA, SELECTORES, AVISOS, crearCaso, medir, configCorrecta, enMargen, corregir, juzgable, informeReferencia } from '../practica/medidas.js';
 
@@ -15,10 +15,12 @@ export function vistaMedir() {
   try { if (localStorage.getItem('polimetro:tipo') === 'auto') tipo = 'auto'; } catch (e) {}
   const visor = huecoVisor({ pista: 'Arrastra para girar · rueda para acercar · toca un cable del conector para medirlo', alTocar: parte => { if (parte && /^c/.test(parte) && LINEAS[parte.slice(1)]) tocar(parte.slice(1)); } });
   const panel = h('div.av-panel');
+  const rejilla = h('div.av-rejilla', h('div.av-visor', visor.el), panel);
+  const grande = pantallaGrande(rejilla);
   const el = h('section.averia',
     h('span.etiqueta', 'Práctica · Tema 4 · no cuenta para nota'), h('h1', '¿Está bien la fuente?'),
     h('p.lead', { style: 'color:var(--tinta-2);font-size:19px;max-width:66ch;margin:6px 0 18px' }, 'Te traen un equipo con un problema. Prepara el polímetro, mide por detrás del conector de 24 pines, compara cada valor con su margen y decide si la culpa es de la fuente.'),
-    h('div.av-rejilla', h('div.av-visor', visor.el), panel));
+    rejilla);
 
   function nuevo() {
     caso = crearCaso(Math.floor(Math.random() * 2147483647), { excluir: anterior });
@@ -178,5 +180,5 @@ export function vistaMedir() {
       h('button.btn.azul', { type: 'button', onclick: () => { nuevo(); el.scrollIntoView({ behavior: 'smooth' }); } }, 'Otro equipo'));
   }
 
-  return { el, montado() { nuevo(); }, destruir() { cancelAnimationFrame(raf); visor.destruir(); } };
+  return { el, montado() { nuevo(); }, destruir() { cancelAnimationFrame(raf); grande.destruir(); visor.destruir(); } };
 }

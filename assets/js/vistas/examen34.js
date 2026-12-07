@@ -5,7 +5,7 @@
 // La página NO corrige ni conoce las soluciones: pide el examen al Apps Script del profesor, recoge lo que hace
 // el alumno y lo envía. Mientras dura el examen no se dice si algo está bien o mal.
 import { h, progreso } from '../util.js';
-import { huecoVisor, informeCompleto } from './comun.js';
+import { huecoVisor, pantallaGrande, informeCompleto } from './comun.js';
 import { bancoMedida } from '../modelos-t4.js';
 import { LINEAS, ORDEN, SELECTORES, RESPUESTAS_LINEA, medir } from '../practica/medidas.js';
 import { vistaAveria } from './averia.js';
@@ -52,6 +52,10 @@ export function vistaExamen34() {
 
   // ---------- Reloj: cuenta atrás y entrega automática ----------
   const reloj = h('div.reloj', { role: 'timer', 'aria-live': 'off' });
+  // copias del reloj para la barra de cada equipo: solo se ven en pantalla grande, donde la cabecera no está a la vista
+  const espejos = [];
+  const espejo = () => { const e = h('div.reloj', { 'aria-hidden': 'true' }); espejos.push(e); return e; };
+  const grande = pantallaGrande(rejilla, { extra: espejo() });
   const restante = () => s && s.limite ? Date.parse(s.limite) - (Date.now() + (s.desfase || 0)) : null;
   function tic() {
     const ms = restante();
@@ -60,10 +64,13 @@ export function vistaExamen34() {
     const seg = Math.max(0, Math.ceil(ms / 1000));
     reloj.textContent = `Tiempo: ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
     reloj.classList.toggle('poco', seg <= 300);
+    for (const e of espejos) { e.textContent = reloj.textContent; e.classList.toggle('poco', seg <= 300); }
     if (seg <= 60 && !avisado) { avisado = true; reloj.setAttribute('aria-live', 'assertive'); }
     if (seg === 0 && !enviando) {
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      document.querySelectorAll('.av-grande, .cb-grande').forEach(e => e.classList.remove('av-grande', 'cb-grande'));
+      document.documentElement.classList.remove('av-sin-scroll', 'cb-sin-scroll');
       enviar(true);
     }
   }
@@ -111,6 +118,7 @@ export function vistaExamen34() {
           h('li', 'Durante el examen la página no te dice si lo que haces está bien o mal.'),
           h('li', 'Trabaja como en el taller: la seguridad cuenta. Si haces algo peligroso, la página te para como en las prácticas, y eso ya cuenta como falta grave.'),
           h('li', 'Si un equipo queda sin arreglar o mal diagnosticado, o haces algo grave en él, su nota no pasa de un 4.'),
+          h('li', 'El botón «Entregar el examen» está en el último equipo. Entrega cuando hayas terminado los tres.'),
           h('li', 'Cuando se acabe el tiempo, se entrega solo lo que tengas.'))),
       form);
   }
@@ -119,7 +127,7 @@ export function vistaExamen34() {
   function abrirSub(i) {
     const e = s.caso.equipos[i];
     if (!sub[i]) {
-      const opc = { caso: e, estado: s.resp[i], numero: i + 1, alCambiar: est => { if (!s || enviando) return; s.resp[i] = est; guardar(); pintarPestanas(); } };
+      const opc = { caso: e, estado: s.resp[i], numero: i + 1, reloj: espejo(), alCambiar: est => { if (!s || enviando) return; s.resp[i] = est; guardar(); pintarPestanas(); } };
       const v = e.tipo === 'cablea' ? vistaCablea('examen', opc) : vistaAveria(null, opc);
       sub[i] = { v, el: h('div.ex-equipo', v.el), montado: false };
       zona.append(sub[i].el);
@@ -257,7 +265,7 @@ export function vistaExamen34() {
   }
   function irA(i) {
     if (!s || i === s.actual) return;
-    s.actual = i; lectura = ''; guardar(); mostrarEquipo();
+    s.actual = i; lectura = ''; guardar(); mostrarEquipo(); pintarPie();
     window.scrollTo({ top: raiz.offsetTop, behavior: 'smooth' });
   }
   function pintarEquipo() {
@@ -275,10 +283,18 @@ export function vistaExamen34() {
   function pintarExamen() {
     zona.style.display = '';
     cab.replaceChildren(cabecera(h('div.fila', reloj, s.alumno ? h('span.chip', s.alumno) : null)));
+    mostrarEquipo(); pintarPie();
+  }
+  // Abajo: en los dos primeros equipos se pasa al siguiente; el examen solo se entrega desde el último
+  function pintarPie() {
+    const n = s.caso.equipos.length, i = s.actual, ultimo = i === n - 1;
     pie.replaceChildren(h('div.barra-acciones',
-      h('span', { style: 'color:var(--tinta-2)' }, 'Puedes cambiar tus respuestas hasta que entregues.'),
-      h('button.btn.azul', { type: 'button', onclick: confirmar }, 'Entregar el examen')));
-    mostrarEquipo();
+      h('span', { style: 'color:var(--tinta-2)' }, ultimo ? 'Es el último equipo. Puedes volver a los anteriores y cambiar tus respuestas hasta que entregues.'
+        : `Te queda${n - 1 - i === 1 ? '' : 'n'} ${n - 1 - i} equipo${n - 1 - i === 1 ? '' : 's'}. El examen se entrega al final, en el equipo ${n}.`),
+      h('div.fila',
+        i > 0 ? h('button.btn.sec', { type: 'button', onclick: () => irA(i - 1) }, `← Volver al equipo ${i}`) : null,
+        ultimo ? h('button.btn.azul', { type: 'button', onclick: confirmar }, 'Entregar el examen')
+          : h('button.btn.azul', { type: 'button', onclick: () => irA(i + 1) }, `Pasar al equipo ${i + 2} →`))));
   }
 
   // ---------- Entrega ----------
@@ -365,5 +381,5 @@ export function vistaExamen34() {
 
   function pintar() { if (!s) pintarInicio(); else pintarExamen(); }
 
-  return { el: raiz, montado() { pintar(); tic(); }, destruir() { cancelAnimationFrame(raf); clearInterval(intervalo); cerrarSubs(); visor.destruir(); } };
+  return { el: raiz, montado() { pintar(); tic(); }, destruir() { cancelAnimationFrame(raf); clearInterval(intervalo); cerrarSubs(); grande.destruir(); visor.destruir(); } };
 }

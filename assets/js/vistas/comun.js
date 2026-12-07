@@ -17,6 +17,39 @@ export function huecoVisor({ autoRotar = false, pista = 'Arrastra para girar · 
   return r;
 }
 
+/**
+ * Botón «Pantalla grande» para una rejilla de visor 3D + panel («Este PC no arranca», «¿Está bien la fuente?» y el examen).
+ * Igual que en la mesa de «Cablea y repara»: pantalla completa si el navegador la tiene; si no (iPhone), ocupa toda la ventana.
+ * Tecla F para entrar y salir; Esc para salir. «extra» es un elemento más para la barra (el reloj del examen).
+ */
+export function pantallaGrande(rejilla, { extra = null } = {}) {
+  const boton = h('button.btn.sec', { type: 'button', 'aria-pressed': 'false', title: 'Pantalla grande (tecla F; Esc para salir)' }, 'Pantalla grande');
+  rejilla.firstElementChild.prepend(h('div.fila.av-barra', boton, extra));
+  const enGrande = () => document.fullscreenElement === rejilla || rejilla.classList.contains('av-grande');
+  function marcar() {
+    const g = enGrande();
+    boton.setAttribute('aria-pressed', String(g)); boton.textContent = g ? 'Salir de pantalla grande' : 'Pantalla grande';
+    document.documentElement.classList.toggle('av-sin-scroll', rejilla.classList.contains('av-grande'));
+  }
+  async function entrar() {
+    if (rejilla.requestFullscreen) { try { await rejilla.requestFullscreen({ navigationUI: 'hide' }); return; } catch (e) { /* se queda en la ventana */ } }
+    rejilla.classList.add('av-grande'); marcar();
+  }
+  function salir() {
+    if (document.fullscreenElement === rejilla) document.exitFullscreen().catch(() => {});
+    rejilla.classList.remove('av-grande'); marcar();
+  }
+  const alTeclear = ev => {
+    if (ev.target.closest && ev.target.closest('input, select, textarea')) return;
+    if (rejilla.offsetParent === null && !enGrande()) return; // no está a la vista (otro equipo del examen)
+    if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); enGrande() ? salir() : entrar(); }
+    else if (ev.key === 'Escape' && rejilla.classList.contains('av-grande')) salir();
+  };
+  boton.addEventListener('click', () => (enGrande() ? salir() : entrar()));
+  document.addEventListener('fullscreenchange', marcar); document.addEventListener('keydown', alTeclear);
+  return { enGrande, salir, destruir() { document.removeEventListener('fullscreenchange', marcar); document.removeEventListener('keydown', alTeclear); salir(); } };
+}
+
 export function precio(n) { return n.toLocaleString('es-ES') + ' €'; }
 
 /** Características de una pieza del catálogo para mostrarlas en una tarjeta. */

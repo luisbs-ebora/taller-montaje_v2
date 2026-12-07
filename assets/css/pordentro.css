@@ -170,3 +170,18 @@ a.enlace-anim .ic { background: var(--naranja, #ff6a3d); font-size: 15px; }
 .cb-pasa.bien { background: var(--bien-2); border-color: var(--bien); }
 .cb-pasa.averia { background: var(--mal-2); border-color: var(--mal); }
 .cb-solucion { margin: 4px 0 14px; padding-left: 20px; display: grid; gap: 4px; font-size: 15.5px; }
+
+/* Pantalla grande en «Este PC no arranca», «¿Está bien la fuente?» y el examen (como la mesa de «Cablea y repara») */
+.av-barra { margin: 0 0 10px; align-items: center; }
+.av-barra .reloj, .cb-barra .reloj { display: none; margin-left: auto; }
+.av-rejilla:fullscreen, .av-rejilla.av-grande { grid-template-columns: minmax(0, 1fr) minmax(380px, 32vw); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 14px;
+  width: 100%; height: 100%; box-sizing: border-box; padding: 10px 12px 12px; background: var(--fondo, #f6eddd); overflow: hidden; }
+.av-rejilla.av-grande { position: fixed; inset: 0; z-index: 300; }
+.av-rejilla:fullscreen .av-visor, .av-rejilla.av-grande .av-visor { position: static; display: flex; flex-direction: column; min-height: 0; }
+.av-rejilla:fullscreen .av-visor .visor, .av-rejilla.av-grande .av-visor .visor { flex: 1; height: auto; min-height: 0; }
+.av-rejilla:fullscreen .av-panel, .av-rejilla.av-grande .av-panel { overflow-y: auto; align-content: start; min-height: 0; padding: 0 8px 8px 0; }
+.av-rejilla:fullscreen .av-barra .reloj, .av-rejilla.av-grande .av-barra .reloj, .cb-mesa:fullscreen .cb-barra .reloj, .cb-mesa.cb-grande .cb-barra .reloj { display: block; }
+html.av-sin-scroll, html.av-sin-scroll body { overflow: hidden; }
+@media (max-width: 960px) {
+  .av-rejilla:fullscreen, .av-rejilla.av-grande { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56% minmax(0, 1fr); }
+}

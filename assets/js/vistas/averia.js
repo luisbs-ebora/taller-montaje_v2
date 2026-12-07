@@ -1,6 +1,6 @@
 // averia.js — Práctica «Este PC no arranca» (Tema 3). Se genera y corrige en el navegador: no cuenta para nota.
 import { h, md, progreso } from '../util.js';
-import { huecoVisor, informeAlumno, informeCompleto, informeComparado } from './comun.js';
+import { huecoVisor, pantallaGrande, informeAlumno, informeCompleto, informeComparado } from './comun.js';
 import { crearEquipo } from '../equipo3d.js';
 import { FASES_PRACTICA as FASES, ZONAS_PRACTICA as ZONAS, zonaDeParte, crearCaso, crearReto, corregir, informeReferencia, TOPE_CRITICO } from '../practica/averias.js';
 
@@ -47,11 +47,13 @@ export function vistaAveria(reto = null, examen = null) {
   let equipo = null, pulso = null, arrancando = false;
   const visor = huecoVisor({ pista: 'Arrastra para girar · rueda para acercar · mira primero; toca una pieza para revisarla', alTocar: parte => revisar(parte) });
   const panel = h('div.av-panel');
+  const rejilla = h('div.av-rejilla', h('div.av-visor', visor.el), panel);
+  const grande = pantallaGrande(rejilla, { extra: ex ? ex.reloj : null });
   const el = h('section.averia',
     h('span.etiqueta', ex ? `Examen · Equipo ${ex.numero || 2}` : reto ? 'Reto de clase · Tema 3 · no cuenta para nota' : 'Práctica · Tema 3 · no cuenta para nota'), h('h1', reto ? 'Reto: cinco equipos que no van bien' : 'Este PC no arranca'),
     reto ? marcador : null,
     h('p.lead', { style: 'color:var(--tinta-2);font-size:19px;max-width:66ch;margin:6px 0 18px' }, 'Un equipo recién montado que no funciona bien. Mira el síntoma, piensa en qué paso del arranque falla, prepárate con seguridad, revisa el equipo en 3D y di qué está mal montado.'),
-    h('div.av-rejilla', h('div.av-visor', visor.el), panel),
+    rejilla,
     reto || ex ? null : h('form.av-reto', { onsubmit: e => { e.preventDefault(); const n = parseInt(e.target.elements.n.value, 10); if (n > 0) location.hash = '#/tema3/reto/' + n; } },
       h('b', 'Reto de clase'), h('span', 'Escribe el número que diga el profesor: a toda la clase le salen los mismos cinco equipos.'),
       h('input', { name: 'n', type: 'number', min: '1', max: '99999', required: true, placeholder: 'Número', 'aria-label': 'Número del reto' }),
@@ -259,5 +261,5 @@ export function vistaAveria(reto = null, examen = null) {
       h('a.btn.sec', { href: '#/tema3/practica' }, 'Volver a la práctica'));
   }
 
-  return { el, montado() { if (reto) { inicio = Date.now(); pintaMarcador(); tic = setInterval(pintaMarcador, 1000); } nuevo(); }, destruir() { clearInterval(tic); clearTimeout(pulso); visor.destruir(); } };
+  return { el, montado() { if (reto) { inicio = Date.now(); pintaMarcador(); tic = setInterval(pintaMarcador, 1000); } nuevo(); }, destruir() { clearInterval(tic); clearTimeout(pulso); grande.destruir(); visor.destruir(); } };
 }

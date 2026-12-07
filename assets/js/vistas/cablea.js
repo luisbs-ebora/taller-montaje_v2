@@ -69,7 +69,7 @@ export function vistaCablea(modo = 'cablea', ex = null) {
   const bOtro = h('button.btn.sec', { type: 'button', style: examen ? 'display:none' : '', onclick: () => nuevo() }, 'Otro equipo');
   const bGrande = h('button.btn.sec.cb-bgrande', { type: 'button', 'aria-pressed': 'false', title: 'Pantalla grande (tecla F; Esc para salir)' }, 'Pantalla grande');
   // Botones y mesa juntos: es lo que se pone en pantalla completa.
-  const mesaEl = h('div.cb-mesa', h('div.fila.cb-barra', bVista, bDetras, bNombres, bOtro, bGrande), escenaEl);
+  const mesaEl = h('div.cb-mesa', h('div.fila.cb-barra', bVista, bDetras, bNombres, bOtro, bGrande, examen && ex.reloj ? ex.reloj : null), escenaEl);
   const el = h('div.animado',
     h('div.am-cab', h('div', h('span.etiqueta', T.etiqueta), h('h1', T.titulo), h('p.lead', T.lead))),
     mesaEl, resultadoEl);
