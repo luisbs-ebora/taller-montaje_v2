@@ -67,6 +67,19 @@ export function estadoAveriado(av, conex = null) {
   return e;
 }
 
+/**
+ * Examen: el equipo vuelve al taller con la avería que manda el servidor, puesta sobre el cableado del alumno.
+ * poner: { quitar: [cables], conex: { cable: conector } }. Los conectores forzados siguen forzados.
+ */
+export function estadoConAveria(conex, forzados, poner = {}) {
+  const e = { ...estadoInicial(), conex: { ...conex }, forzados: (forzados || []).slice(), flojos: [],
+    hw: { interruptor: true, ram: 'bien', disipador: 'bien', cmos: 'bien', pila: 'bien' },
+    diagnostico: null, manos: [], fallidosTras: 0, reparado: false, entregado: false };
+  for (const c of poner.quitar || []) delete e.conex[c];
+  for (const [c, d] of Object.entries(poner.conex || {})) { for (const o of Object.keys(e.conex)) if (e.conex[o] === d) delete e.conex[o]; e.conex[c] = d; }
+  return e;
+}
+
 function critico(estado, texto) { if (!estado.criticos.includes(texto)) estado.criticos.push(texto); }
 const SIN_DIAGNOSTICO = 'Antes de tocar nada, mira, enciende si hace falta y entrega el diagnóstico. En el taller no se va probando a ciegas.';
 

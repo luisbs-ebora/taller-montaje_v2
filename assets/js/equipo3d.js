@@ -104,6 +104,22 @@ export function crearEquipo(opc = {}) {
   if (defectos.ramSuelta && rams[1]) { rams[1].rotation.x += 0.13; rams[1].position.z += 0.95; rams[1].position.y -= 0.45; } // un extremo fuera de la ranura
   if (defectos.ramJunta && rams[1]) rams[1].position.x = rams[0].position.x + 0.9; // en la ranura de al lado: A1 y A2
   if (defectos.disipadorFlojo && grupos.refri) { const r = grupos.refri[0]; r.rotation.z += 0.16; r.rotation.y += 0.13; r.position.z += 0.75; } // girado y levantado de un lado
+  // (examen) la gráfica no ha entrado hasta el fondo: un extremo sale de la ranura
+  if (defectos.gpuSuelta && grupos.gpu) { const g = grupos.gpu[0]; g.position.z += 0.5; g.rotateX(0.16); g.rotateZ(0.05); }
+  // (examen) el plástico protector sigue en la base del disipador: asoma su lengüeta por debajo de las aletas
+  if (defectos.plastico && grupos.refri) {
+    const r = grupos.refri[0], film = new THREE.MeshStandardMaterial({ color: 0x9fd3ff, roughness: 0.25, transparent: true, opacity: 0.85 });
+    const lamina = caja3(46, 46, 0.6, 0x9fd3ff); lamina.material = film; lamina.position.copy(V(0, 0, -0.4)); lamina.userData.parte = 'base'; r.add(lamina);
+    const lengua = caja3(16, 26, 0.6, 0x9fd3ff); lengua.material = film; lengua.position.copy(V(0, 34, -0.4)); lengua.rotation.x = -0.35; lengua.userData.parte = 'base'; r.add(lengua);
+    const pega = caja3(12, 9, 0.8, 0xe5484d); pega.position.copy(V(0, 40, 1.6)); pega.rotation.x = -0.35; pega.userData.parte = 'base'; r.add(pega);
+  }
+  // (examen) un cable se ha metido entre las aspas del ventilador del disipador
+  if (defectos.cableAspas && grupos.refri) {
+    const r = grupos.refri[0];
+    const curva = new THREE.CatmullRomCurve3([V(-95, -75, 12), V(-60, -58, 40), V(-14, -40, 78), V(18, -41, 96), V(70, -60, 120), V(100, -78, 128)]);
+    const cab = new THREE.Mesh(new THREE.TubeGeometry(curva, 60, 2.4 * U, 8), new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.6 }));
+    cab.userData.parte = 'ventilador'; cab.castShadow = true; r.add(cab);
+  }
 
   // --- Monitor de verdad, al lado de la torre ---
   const mon = new THREE.Group(); mon.name = 'monitor';

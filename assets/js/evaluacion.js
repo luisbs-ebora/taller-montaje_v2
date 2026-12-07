@@ -16,7 +16,7 @@ export const PRACTICAS = [
 
 export const EXAMENES = [
   { id: 't1t2', temas: 'Temas 1 y 2', titulo: 'Examen Temas 1 y 2', subtitulo: 'Elegir las piezas de un PC para un cliente', ruta: '#/tema1/examen' },
-  { id: 't3t4', temas: 'Temas 3 y 4', titulo: 'Examen Temas 3 y 4', subtitulo: 'Dos equipos que no arrancan y dos fuentes que hay que medir con el polímetro', ruta: '#/tema3/examen' },
+  { id: 't3t4', temas: 'Temas 3 y 4', titulo: 'Examen Temas 3 y 4', subtitulo: 'Cablear y reparar un equipo, diagnosticar otro que no arranca y medir una fuente con el polímetro', ruta: '#/tema3/examen' },
 ];
 
 // Configuración de cada examen. El de los Temas 1 y 2 sigue usando EXAMEN_ACTIVO y URL_SCRIPT de config.js;

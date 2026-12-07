@@ -47,6 +47,13 @@ export function crearCaso(semilla) {
   return { semilla, conGpu, hdd, m2: !hdd, cables, destinos };
 }
 
+/** El mismo equipo con la gráfica y el disco que se le digan (el examen lo recibe del servidor). */
+export function casoDe(conGpu, hdd) {
+  const cables = ['atx24', 'eps', 'pcie', 'satac', ...(hdd ? ['satad'] : []), 'fancpu', 'fancaja', 'frontal', 'usbf', 'video'];
+  const destinos = ['atx24', 'eps', ...(conGpu ? ['gpu'] : []), 'cpufan', 'chafan', 'fpanel', 'usb3', 'sata1', ...(hdd ? ['disco'] : []), ...(conGpu ? ['vgpu'] : []), 'vplaca'];
+  return { semilla: 0, conGpu: !!conGpu, hdd: !!hdd, m2: !hdd, cables, destinos };
+}
+
 export const estadoInicial = () => ({ conex: {}, forzados: [], enchufado: false, intentos: [], criticos: [], terminado: false });
 export const cableEn = (estado, destino) => Object.keys(estado.conex).find(c => estado.conex[c] === destino) || null;
 

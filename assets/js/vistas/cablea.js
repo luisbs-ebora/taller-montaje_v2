@@ -2,6 +2,8 @@
 //  · 'cablea'   «Cablea el equipo»: coge la clavija de cada cable, la arrastra y la suelta en su conector.
 //  · 'repara'   «Repara el equipo» (prueba): el equipo llega cableado y con una avería. Diagnóstico y reparación a mano.
 //  · 'completa' «Cablea y repara» (prueba): primero se cablea; después vuelve al taller con una avería.
+//  · 'examen'   «Cablea y repara» en el examen de los temas 3 y 4: el equipo y la avería llegan del servidor,
+//               no se dice la nota ni la solución y cada cambio se guarda con ex.alCambiar.
 // Al soltar una clavija donde toca, el cable se tiende por el mismo recorrido que en el montaje animado.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9,8 +11,8 @@ import { h, md } from '../util.js';
 import { construirPiezas, CAJA } from '../animado/piezas.js';
 import { TINTA, cambiarGeometria } from '../animado/toon.js';
 import { animar, esperar, ease, alMomento, actualizarAnimaciones, cancelarAnimaciones } from '../animado/anim.js';
-import { CABLES, DESTINOS, crearCaso, estadoInicial, cableEn, conectar, quitar, encender, apagar, explica, puntuar, solucion, TOPE_CRITICO } from '../practica/cablea.js';
-import { PIEZAS, crearAveria, estadoAveriado, manoProhibida, alSacar, tocar, encenderBanco, diagnosticar, entregar, puntuarReparacion } from '../practica/repara.js';
+import { CABLES, DESTINOS, crearCaso, casoDe, estadoInicial, cableEn, conectar, quitar, encender, apagar, explica, puntuar, solucion, TOPE_CRITICO } from '../practica/cablea.js';
+import { PIEZAS, crearAveria, estadoAveriado, estadoConAveria, manoProhibida, alSacar, tocar, encenderBanco, diagnosticar, entregar, puntuarReparacion } from '../practica/repara.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const GRIS = 0x454b62;
@@ -34,10 +36,12 @@ const TEXTOS = {
     lead: 'Te traen un equipo al taller. Míralo por todos lados, enciéndelo si hace falta y entrega el diagnóstico. Después arréglalo con tus manos y comprueba que arranca.' },
   completa: { etiqueta: 'Práctica · Tema 3 · no cuenta para nota', titulo: 'Cablea y repara',
     lead: 'Primero cableas el equipo y lo dejas funcionando. Cuando lo entregues, volverá al taller con una avería: tendrás que diagnosticarla y repararla en ese mismo equipo.' },
+  examen: { etiqueta: 'Examen · Equipo 1', titulo: 'Cablea y repara',
+    lead: 'Primero cableas el equipo y lo dejas funcionando. Cuando lo entregues, volverá al taller con una avería: tendrás que diagnosticarla y repararla en ese mismo equipo.' },
 };
 
-export function vistaCablea(modo = 'cablea') {
-  const T = TEXTOS[modo];
+export function vistaCablea(modo = 'cablea', ex = null) {
+  const T = TEXTOS[modo], examen = modo === 'examen';
   /* ---------- Interfaz ---------- */
   const lienzo = h('canvas.am-lienzo', { 'aria-label': 'Mesa de montaje en 3D: arrastra la clavija de cada cable hasta su conector.' });
   const pista = h('p.am-pista', 'Arrastra la clavija de un cable hasta su conector · arrastra el fondo para girar · rueda para acercar');
@@ -62,7 +66,7 @@ export function vistaCablea(modo = 'cablea') {
   const resultadoEl = h('div');
   const bVista = h('button.btn.sec', { type: 'button', onclick: () => irA(VISTA.pos, VISTA.obj) }, 'Vista general');
   const bDetras = h('button.btn.sec', { type: 'button', onclick: () => irA(V(-112, 30, -30), V(-58, 6, -14)) }, 'Ver por detrás');
-  const bOtro = h('button.btn.sec', { type: 'button', onclick: () => nuevo() }, 'Otro equipo');
+  const bOtro = h('button.btn.sec', { type: 'button', style: examen ? 'display:none' : '', onclick: () => nuevo() }, 'Otro equipo');
   const bGrande = h('button.btn.sec.cb-bgrande', { type: 'button', 'aria-pressed': 'false', title: 'Pantalla grande (tecla F; Esc para salir)' }, 'Pantalla grande');
   // Botones y mesa juntos: es lo que se pone en pantalla completa.
   const mesaEl = h('div.cb-mesa', h('div.fila.cb-barra', bVista, bDetras, bNombres, bOtro, bGrande), escenaEl);
@@ -76,6 +80,7 @@ export function vistaCablea(modo = 'cablea') {
   let cables = {}, destinos = {}, arrastre = null, detalle = [];
   // fase: 'cablear' (poner cables) o 'reparar' (hay una avería). av: la avería. notaA: nota del cableado en «Cablea y repara».
   let fase = 'cablear', av = null, notaA = null, anterior = null, causaElegida = '', toque = null, tocables = [], base = null;
+  let cableadoA = null; // examen: cómo dejó el cableado al entregar el equipo (lo que se corrige del cableado)
   const burbujas = [], rotulos = [], temporizadores = new Set();
   const VISTA = { pos: V(-36, 108, 60), obj: V(-46, 2, -6) };
   const ray = new THREE.Raycaster(), raton = new THREE.Vector2(), proy = new THREE.Vector3();
@@ -114,6 +119,7 @@ export function vistaCablea(modo = 'cablea') {
     const reloj = new THREE.Clock();
     renderer.setAnimationLoop(() => {
       const dt = Math.min(reloj.getDelta(), 0.05);
+      if (lienzo.offsetParent === null) return; // en el examen, mientras se trabaja en otro equipo, no se dibuja
       actualizarAnimaciones(performance.now());
       for (const p of Object.values(P)) {
         if (p.actualizarCordon) p.actualizarCordon();
@@ -197,8 +203,15 @@ export function vistaCablea(modo = 'cablea') {
     if (raiz) { escena.remove(raiz); raiz.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     burbujas.splice(0).forEach(b => b.el.remove()); rotulos.splice(0).forEach(b => b.el.remove());
     const semilla = Math.floor(Math.random() * 2147483647), pedida = new URLSearchParams(location.search).get('averia');
-    av = null; notaA = null; causaElegida = ''; fase = modo === 'repara' ? 'reparar' : 'cablear';
-    if (modo === 'repara') { av = crearAveria(semilla, { excluir: anterior, forzar: pedida }); anterior = av.id; caso = av.caso; estado = estadoAveriado(av); }
+    av = null; notaA = null; causaElegida = ''; fase = modo === 'repara' ? 'reparar' : 'cablear'; cableadoA = null;
+    if (examen) {
+      const g = ex.estado || {};
+      caso = casoDe(ex.caso.caso.conGpu, ex.caso.caso.hdd);
+      av = { equipo: ex.caso.equipo, queja: ex.caso.averia.queja, causas: ex.caso.averia.causas, poner: ex.caso.averia.poner };
+      fase = g.fase === 'reparar' || g.fase === 'fin' ? g.fase : 'cablear'; cableadoA = g.cableado || null;
+      estado = g.estado ? { ...estadoInicial(), ...g.estado, enchufado: false } : estadoInicial();
+      if (fase === 'fin') estado.terminado = true;
+    } else if (modo === 'repara') { av = crearAveria(semilla, { excluir: anterior, forzar: pedida }); anterior = av.id; caso = av.caso; estado = estadoAveriado(av); }
     else { caso = crearCaso(semilla); estado = estadoInicial(); }
     ultimo = null; encendido = false; detalle = [];
     resultadoEl.replaceChildren(); forzar.hidden = true; pasa.textContent = '';
@@ -216,6 +229,7 @@ export function vistaCablea(modo = 'cablea') {
     if (P.ventiladores.aire) P.ventiladores.aire(null);
     prepararCables();
     if (modo !== 'cablea') sincronizar();
+    if (examen && fase !== 'cablear') { tituloPanel.textContent = 'Parte de avería'; }
     if (new URLSearchParams(location.search).has('prueba')) window.__cablea = { cables, destinos, camara, lienzo, caso, get estado() { return estado; }, get av() { return av; }, get fase() { return fase; }, get tocables() { return tocables; }, get P() { return P; }, controles };
     ambientar(null);
     pintar();
@@ -490,6 +504,16 @@ export function vistaCablea(modo = 'cablea') {
   }
   // «Cablea y repara»: el equipo ya funciona; se entrega y vuelve con una avería
   function empezarReparacion() {
+    if (examen) {
+      if (estado.enchufado) { apagar(estado); ambientar(null); }
+      cableadoA = { conex: { ...estado.conex }, forzados: estado.forzados.slice(), intentos: estado.intentos.slice(), criticos: estado.criticos.slice() };
+      estado = estadoConAveria(estado.conex, estado.forzados, av.poner);
+      fase = 'reparar'; ultimo = null; causaElegida = ''; pasa.textContent = '';
+      ambientar(null); sincronizar(); pintar();
+      avisar('Unos días después, el equipo vuelve al taller.');
+      irA(VISTA.pos, VISTA.obj, 700); panel.scrollTop = 0;
+      return;
+    }
     notaA = puntuar(estado);
     av = crearAveria(Math.floor(Math.random() * 2147483647), { caso, forzar: new URLSearchParams(location.search).get('averia') });
     estado = estadoAveriado(av, estado.conex);
@@ -498,7 +522,16 @@ export function vistaCablea(modo = 'cablea') {
     avisar('Unos días después, el equipo vuelve al taller.');
     irA(VISTA.pos, VISTA.obj, 700); panel.scrollTop = 0;
   }
-  bSeguir.addEventListener('click', empezarReparacion);
+  // En el examen se puede entregar el cableado aunque no se haya comprobado: el aviso no dice si está bien o mal
+  bSeguir.addEventListener('click', () => {
+    if (!examen || (estado.terminado && ultimo && ultimo.tipo === 'bien') || estado.intentos[estado.intentos.length - 1] === 'bien') { empezarReparacion(); return; }
+    const dlg = h('dialog', h('h2', '¿Entregar el equipo al cliente?'),
+      h('p', 'Después volverá al taller con una avería. El cableado se corrige tal como lo entregues ahora.'),
+      h('div.fila', { style: 'justify-content:flex-end' },
+        h('button.btn.sec', { type: 'button', onclick: () => dlg.close() }, 'Seguir cableando'),
+        h('button.btn.azul', { type: 'button', onclick: () => { dlg.close(); empezarReparacion(); } }, 'Entregarlo')));
+    dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  });
   bEntregar.addEventListener('click', () => { if (estado.enchufado) { apagar(estado); ambientar(null); } entregar(caso, estado); pintar(); });
 
   /* ---------- Encender ---------- */
@@ -561,6 +594,7 @@ export function vistaCablea(modo = 'cablea') {
   document.addEventListener('fullscreenchange', marcarGrande);
   const alTeclear = ev => {
     if (ev.target.closest && ev.target.closest('input, select, textarea')) return;
+    if (mesaEl.offsetParent === null && !enGrande()) return; // la mesa no está a la vista (otro equipo del examen)
     if ((ev.key === 'f' || ev.key === 'F') && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); enGrande() ? salirGrande() : entrarGrande(); }
     else if (ev.key === 'Escape' && mesaEl.classList.contains('cb-grande')) salirGrande();
   };
@@ -572,14 +606,15 @@ export function vistaCablea(modo = 'cablea') {
     lista.replaceChildren(...caso.cables.map(id => {
       const d = estado.conex[id];
       // al reparar, la lista no dice qué está puesto y qué no: eso se mira en el equipo
-      if (fase === 'reparar') return h('li', h('button', { type: 'button', title: 'Ver dónde está', onclick: () => { const c = cables[id]; irA(c.clavija.position.clone().add(V(14, 26, 22)), c.clavija.position.clone(), 600); } },
+      if (fase === 'reparar' || (examen && fase === 'fin' && cableadoA)) return h('li', h('button', { type: 'button', title: 'Ver dónde está', onclick: () => { const c = cables[id]; irA(c.clavija.position.clone().add(V(14, 26, 22)), c.clavija.position.clone(), 600); } },
         h('i', { style: `background:#${ASPECTO[id].color.toString(16).padStart(6, '0')}` }), h('span', CORTO[id]), h('small', CABLES[id].pista)));
       return h('li' + (d ? '.puesto' : ''), h('button', { type: 'button', title: 'Ver dónde está', onclick: () => { const c = cables[id]; irA(c.clavija.position.clone().add(V(14, 26, 22)), c.clavija.position.clone(), 600); } },
         h('i', { style: `background:#${ASPECTO[id].color.toString(16).padStart(6, '0')}` }), h('span', CORTO[id]), h('small', d ? '→ ' + ETIQUETA[d] : 'suelto')));
     }));
-    const libres = caso.cables.filter(c => !estado.conex[c]).length, rep = fase === 'reparar';
+    const libres = caso.cables.filter(c => !estado.conex[c]).length, rep = fase === 'reparar' || (examen && fase === 'fin' && !!cableadoA);
     // en «Cablea y repara», al arrancar bien no se acaba: se entrega y sigue
-    const sigue = modo === 'completa' && !rep && estado.terminado && ultimo && ultimo.tipo === 'bien';
+    const sigue = (modo === 'completa' && !rep && estado.terminado && ultimo && ultimo.tipo === 'bien')
+      || (examen && !rep && !estado.terminado) || (examen && !rep && estado.terminado && estado.intentos[estado.intentos.length - 1] === 'bien');
     tituloPanel.textContent = rep ? 'Parte de avería' : 'Cables';
     parteEl.hidden = !rep; if (rep) pintarParte();
     bEncender.hidden = estado.terminado;
@@ -587,8 +622,20 @@ export function vistaCablea(modo = 'cablea') {
     bEncender.className = 'am-btn' + (estado.enchufado ? '' : ' am-principal');
     bSeguir.hidden = !sigue;
     bEntregar.hidden = !(rep && estado.diagnostico && !estado.terminado);
-    if (!rep && !estado.enchufado && !estado.terminado && !pasa.textContent) pasa.textContent = libres ? `Quedan ${libres} cables sueltos. Puede que alguno sobre.` : '';
-    if (sigue) pasa.textContent = `Arranca, da imagen y giran todos los ventiladores. Cableado: ${puntuar(estado).nota.toLocaleString('es-ES')} / 10.`;
+    if (!rep && !estado.enchufado && !estado.terminado && (!pasa.textContent || pasa.textContent.startsWith('Quedan '))) pasa.textContent = libres ? `Quedan ${libres} cables sueltos. Puede que alguno sobre.` : '';
+    if (sigue && !examen) pasa.textContent = `Arranca, da imagen y giran todos los ventiladores. Cableado: ${puntuar(estado).nota.toLocaleString('es-ES')} / 10.`;
+    if (examen) {
+      // sin nota ni solución: solo se dice que el equipo ya no se puede tocar
+      const acabado = estado.terminado && !sigue;
+      if (acabado && fase !== 'fin') fase = 'fin';
+      bEncender.hidden = estado.terminado;
+      resultadoEl.replaceChildren(acabado ? h('div.mensaje', { role: 'status', style: 'margin-top:14px' },
+        rep || cableadoA ? 'Equipo terminado. Ya no se puede cambiar: sigue con los otros equipos del examen.'
+          : 'El equipo se ha dañado al encenderlo y ya no se puede reparar. Sigue con los otros equipos del examen.') : '');
+      if (acabado && enGrande()) salirGrande();
+      ex.alCambiar({ fase, cableado: cableadoA, estado: JSON.parse(JSON.stringify(estado)) });
+      return;
+    }
     if (estado.terminado && !sigue) {
       resultadoEl.replaceChildren(rep ? resultadoReparacion() : resultado());
       // la nota sale debajo de la mesa: en pantalla grande no se vería
