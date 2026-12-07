@@ -198,7 +198,7 @@ export function vistaAveria(reto = null, examen = null) {
       const infEx = h('div.tarjeta.av-paso' + (estado.registro.length ? '' : '.bloqueado'), h('h3', '5 · Escribe el informe'),
         h('p.av-nota', 'Lo que irá en el informe de montaje: qué pasaba, qué has revisado, cuál era la causa y cómo se arregla.'),
         informeAlumno(estado.informe, { bloqueado: !estado.registro.length, alCambiar: () => ex.alCambiar(serializar()) }),
-        h('p.av-nota', { style: 'margin:10px 0 0' }, 'Se guarda solo. Se entrega con el examen.'));
+        h('p.av-nota', { style: 'margin:10px 0 0' }, 'Se guarda solo y se entrega con el examen. Lo corrige el profesor.'));
       panel.replaceChildren(ficha, fase, seg, rev, diag, infEx);
       ex.alCambiar(serializar());
       return;

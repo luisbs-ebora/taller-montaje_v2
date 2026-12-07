@@ -119,6 +119,7 @@ export function vistaExamen34() {
           h('li', 'Trabaja como en el taller: la seguridad cuenta. Si haces algo peligroso, la página te para como en las prácticas, y eso ya cuenta como falta grave.'),
           h('li', 'Si un equipo queda sin arreglar o mal diagnosticado, o haces algo grave en él, su nota no pasa de un 4.'),
           h('li', 'El botón «Entregar el examen» está en el último equipo. Entrega cuando hayas terminado los tres.'),
+          h('li', 'El informe del equipo 2 lo corrige el profesor después: la nota que verás al entregar todavía no lo cuenta.'),
           h('li', 'Cuando se acabe el tiempo, se entrega solo lo que tengas.'))),
       form);
   }
@@ -351,15 +352,18 @@ export function vistaExamen34() {
     if (r.nota !== undefined) {
       const tope = (v, d) => String(v ?? d).replace('.', ',');
       partes.push(h('div.tarjeta', { style: 'padding:22px' },
-        h('span.etiqueta', 'Nota de la parte práctica'), h('div.nota-grande', nota(r.nota), h('small', { style: 'font-size:28px;color:var(--tinta-2)' }, ' / 10')),
-        h('div.bloques', (r.equipos || []).map((x, i) => h('div.tarjeta.bloque', h('small', `Equipo ${i + 1} · ${NOMBRE_TIPO[x.tipo]}`), h('b', nota(x.nota) + ' / 10')))),
+        h('span.etiqueta', r.informePendiente ? 'Nota sin el informe' : 'Nota de la parte práctica'), h('div.nota-grande', nota(r.nota), h('small', { style: 'font-size:28px;color:var(--tinta-2)' }, ' / 10')),
+        h('div.bloques', (r.equipos || []).map((x, i) => h('div.tarjeta.bloque', h('small', `Equipo ${i + 1} · ${NOMBRE_TIPO[x.tipo]}${r.informePendiente && x.tipo === 'averia' ? ' (sin el informe)' : ''}`), h('b', nota(x.nota) + ' / 10')))),
         (r.equipos || []).some(x => !x.resuelto) ? h('p.mensaje.error', { style: 'margin-top:14px' },
           `Sin arreglar o mal diagnosticado: ${(r.equipos || []).map((x, i) => x.resuelto ? null : 'equipo ' + (i + 1)).filter(Boolean).join(', ')}. ` +
           (r.topeNoResuelto === null ? '' : r.ambito === 'EXAMEN' ? `Por eso la nota del examen no pasa de ${tope(r.topeNoResuelto, 4)}.` : `La nota de esos equipos no pasa de ${tope(r.topeNoResuelto, 4)}.`)) : null,
         (r.equipos || []).some(x => x.grave) ? h('p.mensaje.error', { style: 'margin-top:10px' },
           `Has hecho algo grave en: ${(r.equipos || []).map((x, i) => x.grave ? 'equipo ' + (i + 1) : null).filter(Boolean).join(', ')}. En un taller real es una falta grave.` +
           (r.topeGrave === null ? '' : r.ambito === 'EXAMEN' ? ` Por eso la nota del examen no pasa de ${tope(r.topeGrave, 4)}.` : ` La nota de esos equipos no pasa de ${tope(r.topeGrave, 4)}.`)) : null,
-        h('p.av-nota', { style: 'margin-top:12px' }, 'El informe lo revisa también el profesor: la nota puede cambiar un poco.')));
+        r.informePendiente
+          ? h('p.mensaje', { style: 'margin-top:14px' }, h('b', 'Falta el informe del equipo 2. '), 'No lo corrige la web: lo corrige el profesor. Esta nota todavía no lo cuenta' +
+            (r.notaMaxima > r.nota ? `; con el informe puede subir hasta ${nota(r.notaMaxima)}.` : '.'))
+          : h('p.av-nota', { style: 'margin-top:12px' }, 'El informe lo revisa también el profesor: la nota puede cambiar un poco.')));
     }
     if (r.detalle) {
       const NOMBRES = { fase: 'Paso del arranque', seguridad: 'Seguridad antes de tocar', zona: 'Revisar donde estaba el fallo', causa: 'Qué estaba mal', informe: 'Informe',
@@ -371,7 +375,8 @@ export function vistaExamen34() {
         partes.push(h('section.categoria', h('h3', `Equipo ${i + 1} · ${NOMBRE_TIPO[t]}`),
           h('ul.detalle',
             t === 'cablea' ? h('li', { class: d.cableado ? '' : 'ko' }, `Cableado: ${nota(d.cableado)} / 10`) : null,
-            Object.keys(MAX[t]).map(k => h('li', { class: p[k] ? '' : 'ko' }, `${p[k] ? '✓' : '✗'} ${t === 'fuente' && k === 'causa' ? 'Diagnóstico' : t === 'cablea' && k === 'causa' ? 'Diagnóstico de la avería' : NOMBRES[k]}: ${nota(p[k] || 0)} / ${nota(MAX[t][k])}`)))));
+            Object.keys(MAX[t]).map(k => t === 'averia' && k === 'informe' && r.informePendiente ? h('li', 'Informe: lo corrige el profesor (hasta 2)')
+              : h('li', { class: p[k] ? '' : 'ko' }, `${p[k] ? '✓' : '✗'} ${t === 'fuente' && k === 'causa' ? 'Diagnóstico' : t === 'cablea' && k === 'causa' ? 'Diagnóstico de la avería' : NOMBRES[k]}: ${nota(p[k] || 0)} / ${nota(MAX[t][k])}`)))));
       });
     }
     partes.push(h('div.barra-acciones', h('a.btn.sec', { href: '#/' }, 'Volver al inicio'), h('span')));
