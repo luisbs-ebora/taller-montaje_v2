@@ -42,6 +42,7 @@ export function vistaExamen34() {
   let s = progreso.get(CLAVE) || null;   // { casoId, caso, codigo, alumno, limite, desfase, actual, resp }
   const guardar = () => progreso.set(CLAVE, s);
   let banco = null, raf = 0, lectura = '', enviando = false, avisado = false;
+  let congelada = null;   // lo que había al acabar el tiempo: se entrega eso y el examen ya no se puede tocar
   const sub = {};   // vistas de los equipos 1 y 2, que se crean al abrirlos y se quedan montadas
 
   const visor = huecoVisor({ pista: 'Arrastra para girar · rueda para acercar · toca un cable del conector para medirlo', alTocar: parte => tocar3D(parte) });
@@ -66,7 +67,7 @@ export function vistaExamen34() {
     reloj.classList.toggle('poco', seg <= 300);
     for (const e of espejos) { e.textContent = reloj.textContent; e.classList.toggle('poco', seg <= 300); }
     if (seg <= 60 && !avisado) { avisado = true; reloj.setAttribute('aria-live', 'assertive'); }
-    if (seg === 0 && !enviando) {
+    if (seg === 0 && !enviando && !congelada) {   // un solo intento automático: si falla, se reintenta con el botón, no cada segundo
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       document.querySelectorAll('.av-grande, .cb-grande').forEach(e => e.classList.remove('av-grande', 'cb-grande'));
@@ -327,21 +328,38 @@ export function vistaExamen34() {
     }
     return { prep: r.prep, medidas: r.medidas.map(m => ({ id: m.id, carga: m.carga, juicio: m.juicio })), cortos: r.cortos, linea: r.linea, causa: r.causa };
   }) });
+  // Entregas que el servidor ya no va a admitir: no tiene sentido insistir
+  const DEFINITIVO = /^(Fuera de plazo|Este examen ya está entregado|Este examen no corresponde)/;
   async function enviar(automatico) {
     if (enviando || !s) return;
     enviando = true;
     const espera = h('div.mensaje', { role: 'status' }, automatico ? 'Se ha acabado el tiempo: entregando lo que tienes…' : 'Enviando…');
-    pie.append(espera);
-    if (automatico) espera.scrollIntoView({ block: 'center' });
+    if (automatico && !congelada) {
+      // Al acabar el tiempo el examen se cierra: se guarda lo que había y desaparecen los tres equipos
+      congelada = respuesta();
+      cancelAnimationFrame(raf); cerrarSubs();
+      zona.style.display = 'none'; panel.replaceChildren(); pestanas.replaceChildren(); pie.replaceChildren(); reloj.hidden = true;
+    }
+    if (congelada) { cab.replaceChildren(cabecera(), espera); window.scrollTo(0, 0); } else pie.append(espera);
     try {
-      const r = await llamar('examen-entregar', { codigo: s.codigo, casoId: s.casoId, respuesta: respuesta(), automatica: !!automatico }, ID_EXAMEN);
+      const r = await llamar('examen-entregar', { codigo: s.codigo, casoId: s.casoId, respuesta: congelada || respuesta(), automatica: !!automatico }, ID_EXAMEN);
       const caso = s.caso;
-      s = null; progreso.set(CLAVE, undefined);
+      s = null; congelada = null; progreso.set(CLAVE, undefined);
       pintarResultado(r, caso);
     } catch (err) {
       enviando = false;
-      espera.className = 'mensaje error';
-      espera.textContent = err.message + ' Tus respuestas siguen guardadas en este navegador: vuelve a pulsar «Entregar el examen».';
+      espera.className = 'mensaje error'; espera.setAttribute('role', 'alert');
+      if (DEFINITIVO.test(err.message)) {
+        // Se cierra la sesión de este navegador: así se puede volver a entrar con el código (por ejemplo, el día de la recuperación)
+        s = null; congelada = null; progreso.set(CLAVE, undefined);
+        cancelAnimationFrame(raf); cerrarSubs();
+        zona.style.display = 'none'; panel.replaceChildren(); pestanas.replaceChildren(); pie.replaceChildren(); reloj.hidden = true;
+        espera.textContent = err.message;
+        cab.replaceChildren(cabecera(), espera, h('div.fila', { style: 'margin-top:16px' }, h('button.btn.sec', { type: 'button', onclick: () => pintarInicio() }, 'Volver a la pantalla del código')));
+      } else if (congelada) {
+        espera.textContent = err.message + ' Tus respuestas están guardadas en este navegador. No cierres la página.';
+        cab.append(h('div.fila', { style: 'margin-top:16px' }, h('button.btn.azul', { type: 'button', onclick: () => enviar(true) }, 'Volver a intentar la entrega')));
+      } else espera.textContent = err.message + ' Tus respuestas siguen guardadas en este navegador: vuelve a pulsar «Entregar el examen».';
     }
   }
   function cerrarSubs() { for (const x of Object.values(sub)) { x.v.destruir(); x.el.remove(); } for (const k of Object.keys(sub)) delete sub[k]; }
